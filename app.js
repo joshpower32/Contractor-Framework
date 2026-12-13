@@ -99,7 +99,7 @@ const itemImage = (item, w = 640) =>
 function mediaHTML(item, seed) {
   const url = itemImage(item);
   const credit = !item.image && PEXELS_PHOTOS[item.query]?.p;
-  if (url) return `<img src="${esc(url)}" alt="${esc(item.name || item.title)}"${credit ? ` title="Photo: ${esc(credit)} / Pexels"` : ""} loading="lazy" onerror="this.outerHTML = placeholderSVG(${seed})">`;
+  if (url) return `<img src="${esc(url)}" alt=""${credit ? ` title="Photo: ${esc(credit)} / Pexels"` : ""} loading="lazy" onerror="this.outerHTML = placeholderSVG(${seed})">`;
   return placeholderSVG(seed);
 }
 
@@ -113,14 +113,13 @@ function loadHero() {
 const servicesGrid = document.getElementById("servicesGrid");
 function renderServices() {
   servicesGrid.innerHTML = SERVICES.map((s, i) => `
-    <article class="service-card" data-service="${s.id}" role="button" tabindex="0" aria-label="${esc(s.name)} — view details">
+    <article class="service-card" data-service="${s.id}">
       <div class="service-media" data-id="${s.id}">${mediaHTML(s, i + 1)}</div>
-      <div class="service-body"><h3>${esc(s.name)}</h3><p>${esc(s.desc)}</p><span class="service-more">View details →</span></div>
+      <div class="service-body"><h3><button type="button" class="card-btn">${esc(s.name)}</button></h3><p>${esc(s.desc)}</p><span class="service-more" aria-hidden="true">View details →</span></div>
     </article>`).join("");
   servicesGrid.querySelectorAll(".service-card[data-service]").forEach((c) => {
     const open = () => openService(c.dataset.service);
     c.addEventListener("click", open);
-    c.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } });
   });
 }
 
@@ -161,16 +160,16 @@ let activeCat = "All";
 function renderFilters() {
   const cats = ["All", ...new Set(PROJECTS.map((p) => p.cat))];
   filtersEl.innerHTML = cats.map((c) =>
-    `<button class="filter-chip ${c === activeCat ? "active" : ""}" data-cat="${c}">${c}</button>`).join("");
+    `<button type="button" class="filter-chip ${c === activeCat ? "active" : ""}" aria-pressed="${c === activeCat}" data-cat="${c}">${c}</button>`).join("");
   filtersEl.querySelectorAll(".filter-chip").forEach((b) =>
-    b.addEventListener("click", () => { activeCat = b.dataset.cat; renderFilters(); renderGallery(); }));
+    b.addEventListener("click", () => { activeCat = b.dataset.cat; renderFilters(); document.querySelector("#projectFilters .filter-chip.active")?.focus(); renderGallery(); }));
 }
 function renderGallery() {
   const list = PROJECTS.filter((p) => activeCat === "All" || p.cat === activeCat);
   galleryEl.innerHTML = list.map((p, i) => `
-    <figure class="gallery-item" data-id="${p.id}" data-full="${esc(itemImage(p, 1600) || "")}" tabindex="0" role="button" aria-label="View ${esc(p.title)}">
+    <figure class="gallery-item" data-id="${p.id}" data-full="${esc(itemImage(p, 1600) || "")}">
       ${mediaHTML(p, i + 1)}
-      <figcaption class="gallery-cap">${esc(p.title)}</figcaption>
+      <figcaption class="gallery-cap"><button type="button" class="card-btn"><span class="sr-only">View larger: </span>${esc(p.title)}</button></figcaption>
     </figure>`).join("");
 }
 
@@ -185,11 +184,7 @@ function openLightbox(src, alt) {
 function closeLightbox() { lightbox.classList.remove("show"); lightboxImg.src = ""; document.body.style.overflow = ""; }
 galleryEl.addEventListener("click", (e) => {
   const item = e.target.closest(".gallery-item");
-  if (item) openLightbox(item.dataset.full, item.querySelector("figcaption")?.textContent);
-});
-galleryEl.addEventListener("keydown", (e) => {
-  const item = e.target.closest(".gallery-item");
-  if (item && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); openLightbox(item.dataset.full, item.querySelector("figcaption")?.textContent); }
+  if (item) openLightbox(item.dataset.full, item.querySelector("figcaption")?.textContent.replace("View larger: ", ""));
 });
 lightbox.addEventListener("click", (e) => { if (e.target !== lightboxImg) closeLightbox(); });
 
@@ -222,6 +217,7 @@ document.getElementById("quoteForm").addEventListener("submit", async (e) => {
   fd.append("from_name", CONFIG.businessName);
   btn.disabled = true; const orig = btn.textContent; btn.textContent = "Sending…";
   try {
+    if (window.PSFormConsent) PSFormConsent.stamp(fd); // timestamped privacy/marketing consent
     const res = await fetch("https://api.web3forms.com/submit", { method: "POST", headers: { Accept: "application/json" }, body: fd });
     const data = await res.json();
     if (res.ok && data.success) {
